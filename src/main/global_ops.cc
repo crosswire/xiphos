@@ -276,7 +276,8 @@ GLOBAL_OPS *main_new_globals(const gchar *mod_name)
 
 	// special case, xiphos-specific feature: commentary whole chapter.
 	ops->commentary_by_chapter =
-	    ((backend->module_type(mod_name) == COMMENTARY_TYPE) &&
+		(((backend->module_type(mod_name) == COMMENTARY_TYPE) ||
+		  (backend->module_type(mod_name) == PERCOM_TYPE)) &&
 	     (module_options[mod_name]["Commentary by Chapter"] != "Off"));
 
 	ops->doublespace =
