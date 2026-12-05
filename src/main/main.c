@@ -42,6 +42,10 @@
 #include "main/xml.h"
 #include "xiphos_html/xiphos_html.h"
 
+#ifdef HAVE_PHOS_SYNC
+#include "gui/phos_sync_ui.h"
+#endif
+
 #include "gui/debug_glib_null.h"
 
 #include <glib/gstdio.h>
@@ -472,6 +476,10 @@ int main(int argc, char *argv[])
 	xml_convert_to_osisref();
 
 	frontend_display(have_tab_list ? argv[1] : NULL);
+
+#ifdef HAVE_PHOS_SYNC
+	gui_phos_sync_init();
+#endif
 
 	if (have_sword_url) {
 		if (!strncmp(argv[1], "sword:/", 7)) {

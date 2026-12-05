@@ -44,6 +44,7 @@ else ()
   message(STATUS "  Editor                       WebKit-editor")
 endif ()
 message(STATUS "  D-Bus                        ${DBUS}")
+message(STATUS "  Phos-Nextcloud sync          ${PHOS_SYNC}")
 
 if (CMAKE_BUILD_TYPE MATCHES Debug)
 

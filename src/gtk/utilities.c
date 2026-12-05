@@ -151,6 +151,7 @@ void utilities_parse_treeview(xmlNodePtr parent, GtkTreeIter *tree_parent,
 	gchar *mod_desc = NULL;
 	gchar *description = NULL;
 	gchar *color = NULL;
+	gchar *id = NULL;
 	gtk_tree_model_iter_children(GTK_TREE_MODEL(model), &child,
 				     tree_parent);
 	do {
@@ -161,6 +162,7 @@ void utilities_parse_treeview(xmlNodePtr parent, GtkTreeIter *tree_parent,
 				   COL_MODULE_DESC, &mod_desc,
 				   COL_DESCRIPTION, &description,
 				   COL_COLOR, &color,
+				   COL_ID, &id,
 				   -1);
 		if (gtk_tree_model_iter_has_child(GTK_TREE_MODEL(model),
 						  &child)) {
@@ -169,15 +171,17 @@ void utilities_parse_treeview(xmlNodePtr parent, GtkTreeIter *tree_parent,
 								    color);
 			utilities_parse_treeview(cur_node, &child, model);
 		} else
-			xml_add_bookmark_to_parent(parent,
-						   description,
-						   key, module, mod_desc);
+			xml_add_bookmark_to_parent_with_id(parent,
+							   description,
+							   key, module,
+							   mod_desc, id);
 		g_free(caption);
 		g_free(key);
 		g_free(module);
 		g_free(mod_desc);
 		g_free(description);
 		g_free(color);
+		g_free(id);
 	} while (gtk_tree_model_iter_next(GTK_TREE_MODEL(model), &child));
 }
 
