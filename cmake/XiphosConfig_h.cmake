@@ -59,6 +59,11 @@ if (DBUS)
   set (HAVE_DBUS ON)
 endif()
 
+# enable Phos-Nextcloud sync
+if (PHOS_SYNC)
+  set (HAVE_PHOS_SYNC ON)
+endif()
+
 
 # i18n
 include (CheckIncludeFiles)

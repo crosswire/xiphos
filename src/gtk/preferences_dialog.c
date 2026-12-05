@@ -34,6 +34,9 @@
 #include "gui/dialog.h"
 #include "gui/xiphos.h"
 #include "gui/preferences_dialog.h"
+#ifdef HAVE_PHOS_SYNC
+#include "gui/phos_sync_ui.h"
+#endif
 #include "gui/utilities.h"
 #include "gui/gbs.h"
 #include "gui/commentary.h"
@@ -187,6 +190,9 @@ extern gchar *tmpcolor;
  * static - visible to this file only
  */
 static GtkWidget *notebook;
+#ifdef HAVE_PHOS_SYNC
+static gint phos_sync_page = -1;
+#endif
 static COMBOBOXS combo;
 static COLOR_PICKERS color_picker;
 static CHECK_BUTTONS check_button;
@@ -2272,6 +2278,14 @@ static GtkTreeModel *create_model(void)
 	gtk_tree_store_set(model, &child_iter, 0, _("BibleSync"), 1, 3,
 			   -1);
 
+#ifdef HAVE_PHOS_SYNC
+	if (phos_sync_page >= 0) {
+		gtk_tree_store_append(model, &child_iter, &iter);
+		gtk_tree_store_set(model, &child_iter, 0, _("Nextcloud Sync"),
+				   1, phos_sync_page, -1);
+	}
+#endif
+
 	gtk_tree_store_append(model, &iter, NULL);
 	gtk_tree_store_set(model, &iter, 0, _("Fonts"), -1);
 
@@ -3626,6 +3640,11 @@ static void create_preferences_dialog(void)
 
 	/* prefs notebook */
 	notebook = UI_GET_ITEM(gxml, "notebook");
+#ifdef HAVE_PHOS_SYNC
+	phos_sync_page = gtk_notebook_append_page(GTK_NOTEBOOK(notebook),
+						  gui_phos_sync_prefs_page(),
+						  NULL);
+#endif
 	/* setup treeview */
 	model = create_model();
 	treeview = UI_GET_ITEM(gxml, "treeview");

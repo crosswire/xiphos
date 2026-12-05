@@ -177,6 +177,7 @@ if (WIN32)
     ${SYS_ROOT_BIN}/libclucene-shared.dll
     ${SYS_ROOT_BIN}/libwinpthread-1.dll
     ${SYS_ROOT_BIN}/libsoup-2.4-1.dll
+    ${SYS_ROOT_BIN}/libjson-glib-1.0-0.dll
     ${SYS_ROOT_BIN}/libsqlite3-0.dll
     ${SYS_ROOT_BIN}/libxslt-1.dll
     ${SYS_ROOT_BIN}/libintl-8.dll
