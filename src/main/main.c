@@ -217,6 +217,7 @@ int main(int argc, char *argv[])
 	 * set env.var that causes WK not to screw with nvidia badly.
 	 */
 	g_setenv("WEBKIT_DISABLE_COMPOSITING_MODE", "1", TRUE);
+	g_setenv("WEBKIT_DISABLE_DMABUF_RENDERER", "1", TRUE);
 	// **** end of LOUD OBNOXIOUS COMMENT TO GET ATTENTION ****
 	// ---------------------------------------------------------
 
