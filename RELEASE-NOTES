@@ -3,6 +3,27 @@ ____________________
 XIPHOS RELEASE NOTES
 ____________________
 
+Release 4.5.1
+15 Dec 2026
+
+#1142	(update) must also use WEBKIT_DISABLE_DMABUF_RENDERER for fedora 45 webkit.
+#1419	make commentary-by-chapter valid for Personal commentary.
+#1418	xml: centralize document cleanup in import loaders
+#1417	tab history: reject oversized entries
+#1416	Harden bookmark XML attribute handling
+#1415	Restrict the Windows media server
+#1414	module manager: require verified TLS peers
+#1413	Solves missing dependency for libspeech
+#1409	Missing names in module manager language list solves #1407
+#1408	Windows: open the zh_CN help and fix a leak in the help launcher
+#1406	Complete chinese translation
+#1401	improve anchor context at top of display.
+#1400	updated russian translation.
+#1399	move navigable anchor above pre-verse header.
+#1396	stop rendering whole books in presence of strongs/lemmas/morph.
+#1392	Windows only: Workaround for display scaling misinteraction with titlebar controls.
+________________________________________________________________
+
 Release 4.5.0
 08 June 2026
 
