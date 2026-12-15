@@ -93,6 +93,11 @@ if(NOT Soup_FOUND)
     pkg_check_modules(Soup REQUIRED IMPORTED_TARGET "libsoup-2.4")
 endif()
 
+# Phos-Nextcloud sync needs a JSON library
+if(PHOS_SYNC)
+  pkg_check_modules(JsonGlib REQUIRED IMPORTED_TARGET "json-glib-1.0")
+endif()
+
 # Gnome dependencies
 pkg_check_modules(Gnome REQUIRED IMPORTED_TARGET
   "atk"

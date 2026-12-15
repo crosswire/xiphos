@@ -109,6 +109,7 @@ static void save_treeview_to_xml_bookmarks(GtkTreeIter *iter,
 	gchar *mod_desc = NULL;
 	gchar *description = NULL;
 	gchar *color = NULL;
+	gchar *id = NULL;
 
 	if (!bookmarks_changed)
 		return;
@@ -130,6 +131,7 @@ static void save_treeview_to_xml_bookmarks(GtkTreeIter *iter,
 				   COL_MODULE_DESC, &mod_desc,
 				   COL_DESCRIPTION, &description,
 				   COL_COLOR, &color,
+				   COL_ID, &id,
 				   -1);
 		if (gtk_tree_model_iter_has_child(GTK_TREE_MODEL(model), iter)) {
 			/* folder node — write color attribute when present */
@@ -139,10 +141,13 @@ static void save_treeview_to_xml_bookmarks(GtkTreeIter *iter,
 			utilities_parse_treeview(cur_node, iter,
 						 GTK_TREE_MODEL(model));
 		} else {
-			xml_add_bookmark_to_parent(root_node,
-						   description,
-						   key, module, mod_desc);
+			xml_add_bookmark_to_parent_with_id(root_node,
+							   description,
+							   key, module,
+							   mod_desc, id);
 		}
+		g_free(id);
+		id = NULL;
 	} while (gtk_tree_model_iter_next(GTK_TREE_MODEL(model), iter));
 
 	xmlSaveFormatFile(filename, root_doc, 1);
@@ -171,18 +176,7 @@ static void save_treeview_to_xml_bookmarks(GtkTreeIter *iter,
 static void add_item_to_tree(GtkTreeIter *iter, GtkTreeIter *parent,
 			     BOOKMARK_DATA *data)
 {
-	gtk_tree_store_append(GTK_TREE_STORE(model), iter, parent);
-
-	gtk_tree_store_set(GTK_TREE_STORE(model), iter,
-			   COL_OPEN_PIXBUF, data->opened,
-			   COL_CLOSED_PIXBUF, data->closed,
-			   COL_CAPTION, data->caption,
-			   COL_KEY, data->key,
-			   COL_MODULE, data->module,
-			   COL_MODULE_DESC, data->module_desc,
-			   COL_DESCRIPTION, data->description,
-			   COL_COLOR, data->color,
-			   -1);
+	gui_add_item_to_tree(iter, parent, data);
 }
 
 /******************************************************************************
@@ -929,7 +923,7 @@ void on_add_bookmark_activate(GtkMenuItem *menuitem, gpointer user_data)
 
 	mod_name = main_get_active_pane_module();
 	key = main_get_active_pane_key();
-	data = g_new(BOOKMARK_DATA, 1);
+	data = g_new0(BOOKMARK_DATA, 1);
 	info = gui_new_dialog();
 	info->title = N_("Bookmark");
 	g_string_printf(str, "<span weight=\"bold\">%s</span>", _("Add"));

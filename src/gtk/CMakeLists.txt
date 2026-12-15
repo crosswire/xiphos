@@ -265,6 +265,17 @@ if(WK_FOUND)
 endif()
 
 
+if (PHOS_SYNC)
+  target_sources(xiphos
+    PRIVATE
+    phos_sync_ui.c
+    )
+  target_link_libraries(xiphos
+    PRIVATE
+    PkgConfig::JsonGlib
+    )
+endif ()
+
 if (WIN32)
   # add X11/keysymdefs.h
   target_include_directories(xiphos

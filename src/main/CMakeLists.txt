@@ -79,6 +79,24 @@ target_link_libraries(main
   PkgConfig::Sqlite3
   )
 
+if (PHOS_SYNC)
+  target_sources(main
+    PRIVATE
+    phos_credentials.c
+    phos_hlc.c
+    phos_http.c
+    phos_json.c
+    phos_store.c
+    phos_sync.c
+    phos_adapters.cc
+    phos_workspaces.c
+    )
+  target_link_libraries(main
+    PRIVATE
+    PkgConfig::JsonGlib
+    )
+endif ()
+
 IF (DBUS)
   target_include_directories (main
     PRIVATE ${CMAKE_CURRENT_BINARY_DIR}

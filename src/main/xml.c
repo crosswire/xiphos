@@ -219,6 +219,36 @@ void xml_add_bookmark_to_parent(xmlNodePtr parent,
 				gchar *key,
 				gchar *module, const gchar *mod_desc)
 {
+	xml_add_bookmark_to_parent_with_id(parent, caption, key, module,
+					   mod_desc, NULL);
+}
+
+/******************************************************************************
+ * Name
+ *  xml_add_bookmark_to_parent_with_id
+ *
+ * Synopsis
+ *   #include "main/xml.h"
+ *
+ *   void xml_add_bookmark_to_parent_with_id(xmlNodePtr parent,
+ *			gchar *caption, gchar *key, gchar *module,
+ *			const gchar *mod_desc, const gchar *id)
+ *
+ * Description
+ *   like xml_add_bookmark_to_parent(), and also writes the bookmark's
+ *   stable id as attribute "id" when one is given.  Older versions of
+ *   Xiphos ignore the attribute.
+ *
+ * Return value
+ *   void
+ */
+
+void xml_add_bookmark_to_parent_with_id(xmlNodePtr parent,
+					gchar *caption,
+					gchar *key,
+					gchar *module, const gchar *mod_desc,
+					const gchar *id)
+{
 	xmlNodePtr xml_node;
 
 	/*if (module) {
@@ -240,6 +270,9 @@ void xml_add_bookmark_to_parent(xmlNodePtr parent,
 			 (const xmlChar *)mod_desc);
 	(void)xmlNewProp(xml_node, (const xmlChar *)"description",
 			 (const xmlChar *)caption);
+	if (id && *id)
+		(void)xmlNewProp(xml_node, (const xmlChar *)"id",
+				 (const xmlChar *)id);
 	/*xml_attr =
 	   xmlNewProp(xml_node, "caption",
 	   (const xmlChar *) caption); */
@@ -1648,6 +1681,72 @@ void xml_save_settings_doc(char *name)
 		g_free(msg);
 	}
 #endif
+}
+
+/******************************************************************************
+ * Name
+ *   xml_settings_section_exists
+ *
+ * Synopsis
+ *   #include "main/xml.h"
+ *
+ *   int xml_settings_section_exists(const char *section)
+ *
+ * Description
+ *   whether settings.xml has the section (even an empty one)
+ *
+ * Return value
+ *   int
+ */
+
+int xml_settings_section_exists(const char *section)
+{
+	return xml_find_section(xml_settings_doc, "Xiphos", section) != NULL;
+}
+
+/******************************************************************************
+ * Name
+ *   xml_get_section_list_items
+ *
+ * Synopsis
+ *   #include "main/xml.h"
+ *
+ *   GList *xml_get_section_list_items(const char *section)
+ *
+ * Description
+ *   the label/list attribute pairs of every element in a settings
+ *   section (as xml_set_list_item writes them), skipping text nodes.
+ *   The list holds label, list, label, list, ... (g_free each).
+ *
+ * Return value
+ *   GList *
+ */
+
+GList *xml_get_section_list_items(const char *section)
+{
+	xmlNodePtr cur = xml_find_section(xml_settings_doc, "Xiphos", section);
+	GList *out = NULL;
+
+	if (!cur)
+		return NULL;
+	for (cur = cur->xmlChildrenNode; cur; cur = cur->next) {
+		xmlChar *label, *list;
+
+		if (cur->type != XML_ELEMENT_NODE)
+			continue;
+		label = xmlGetProp(cur, (const xmlChar *)"label");
+		list = xmlGetProp(cur, (const xmlChar *)"list");
+		if (label) {
+			out = g_list_prepend(out, g_strdup((char *)label));
+			out = g_list_prepend(out,
+					     g_strdup(list ? (char *)list : ""));
+		}
+		if (label)
+			xmlFree(label);
+		if (list)
+			xmlFree(list);
+	}
+	return g_list_reverse(out);
 }
 
 /******************************************************************************
