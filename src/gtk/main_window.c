@@ -449,15 +449,9 @@ static gboolean on_configure_event(GtkWidget *widget,
 				   gpointer user_data)
 {
 	gchar layout[80];
-	gint x;
-	gint y;
 
-	gdk_window_get_root_origin(gtk_widget_get_window(widgets.app), &x, &y);
-
-	settings.gs_width = event->width;
-	settings.gs_height = event->height;
-	settings.app_x = x;
-	settings.app_y = y;
+	gtk_window_get_size(GTK_WINDOW(widget), &settings.gs_width, &settings.gs_height);
+	gtk_window_get_position(GTK_WINDOW(widget), &settings.app_x, &settings.app_y);
 
 #if GTK_CHECK_VERSION(3, 12, 0)
 	sprintf(layout, "%d", gtk_window_is_maximized(GTK_WINDOW(widgets.app)));
