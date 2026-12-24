@@ -20,6 +20,7 @@ BuildRequires:  sword-devel >= 1.8.1
 BuildRequires:  gtk3-devel
 BuildRequires:  webkitgtk4-devel
 BuildRequires:  gtkhtml3-devel
+BuildRequires:  json-glib-devel
 BuildRequires:  cmake
 BuildRequires:  gcc
 BuildRequires:  gcc-c++

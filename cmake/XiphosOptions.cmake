@@ -23,6 +23,7 @@ option (GTKHTML       "Force gtkhtml editor instead of webkit editor."         O
 option (GTKTVEDITOR   "Use GtkTextView editor (replaces gtkhtml and webkit)."  OFF)
 option (WEBKIT1       "Force webkit1 instead of webkit2. (Gtk3 only)"          OFF)
 option (DBUS          "Use the Xiphos dbus API."                               ON)
+option (PHOS_SYNC     "Sync with a Nextcloud running the Phos app."            ON)
 option (CHATTY        "Enable lots of tracing."                                OFF)
 option (HELP          "Creating help files."                                   ON)
 option (EPUB          "Creating ePub help files"                               ON)

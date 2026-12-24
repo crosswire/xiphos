@@ -167,7 +167,7 @@ void gui_verselist_to_bookmarks(GList *verses, gint save_as_single)
 					module_name);
 			XI_message(("bookmark: %s", str->str));
 
-			data = g_new(BOOKMARK_DATA, 1);
+			data = g_new0(BOOKMARK_DATA, 1);
 			data->caption = g_strdup(str->str);
 			data->key = g_strdup(tmpbuf);
 			data->module = g_strdup(module_name);
@@ -181,18 +181,7 @@ void gui_verselist_to_bookmarks(GList *verses, gint save_as_single)
 			data->closed = NULL;
 			data->color = NULL;
 
-			gtk_tree_store_append(GTK_TREE_STORE(model),
-					      &iter, &parent);
-			gtk_tree_store_set(GTK_TREE_STORE(model), &iter,
-					   COL_OPEN_PIXBUF, data->opened,
-					   COL_CLOSED_PIXBUF, data->closed,
-					   COL_CAPTION, data->caption,
-					   COL_KEY, data->key,
-					   COL_MODULE, data->module,
-					   COL_MODULE_DESC, data->module_desc,
-					   COL_DESCRIPTION, data->description,
-					   COL_COLOR, data->color,
-					   -1);
+			gui_add_item_to_tree(&iter, &parent, data);
 
 			verses = g_list_next(verses);
 		}
@@ -232,6 +221,7 @@ static void get_xml_folder_data(xmlNodePtr cur, BOOKMARK_DATA *data)
 	data->module = NULL;
 	data->module_desc = NULL;
 	data->description = NULL;
+	data->id = NULL;
 	data->is_leaf = FALSE;
 	data->opened = bm_pixbufs->pixbuf_opened;
 	data->closed = bm_pixbufs->pixbuf_closed;
@@ -265,6 +255,7 @@ static gboolean get_xml_bookmark_data(xmlNodePtr cur, BOOKMARK_DATA *data)
 	xmlChar *key;
 	xmlChar *mod_desc;
 	xmlChar *description;
+	xmlChar *id;
 	gboolean valid = FALSE;
 
 	data->opened = bm_pixbufs->pixbuf_helpdoc;
@@ -273,6 +264,7 @@ static gboolean get_xml_bookmark_data(xmlNodePtr cur, BOOKMARK_DATA *data)
 	key = xmlGetProp(cur, (const xmlChar *)"key");
 	mod_desc = xmlGetProp(cur, (const xmlChar *)"moduledescription");
 	description = xmlGetProp(cur, (const xmlChar *)"description");
+	id = xmlGetProp(cur, (const xmlChar *)"id");
 
 	if (!mod1 || !key)
 		goto out;
@@ -292,6 +284,7 @@ static gboolean get_xml_bookmark_data(xmlNodePtr cur, BOOKMARK_DATA *data)
 	data->module_desc = g_strdup((char *)mod_desc);
 	data->is_leaf = TRUE;
 	data->color = NULL;  /* leaves (bookmarks) never carry a color */
+	data->id = (id && *id) ? g_strdup((char *)id) : NULL;
 	valid = TRUE;
 
 out:
@@ -303,6 +296,8 @@ out:
 		xmlFree(mod_desc);
 	if (description)
 		xmlFree(description);
+	if (id)
+		xmlFree(id);
 	return valid;
 }
 
@@ -328,24 +323,87 @@ static void free_bookmark_data(BOOKMARK_DATA *data)
 
 /******************************************************************************
  * Name
- *  gui_add_node_to_ctree
+ *  gui_bookmark_new_id
  *
  * Synopsis
  *   #include "gui/bookmarks_treeview.h"
  *
- *   GtkCTreeNode *gui_add_node_to_ctree(GtkCTree * ctree,
- *			GtkCTreeNode *node, BOOKMARK_DATA * data)
+ *   gchar *gui_bookmark_new_id(void)
  *
  * Description
- *    actually add the GtkCTreeNode to the bookmark ctree
+ *    a new random bookmark id: 32 lowercase hex digits (a UUID without
+ *    dashes), the form other Phos clients use for new bookmarks
  *
  * Return value
- *   GtkCTreeNode
+ *   gchar * (free with g_free)
+ */
+
+gchar *gui_bookmark_new_id(void)
+{
+	gchar *uuid = g_uuid_string_random();
+	GString *hex = g_string_sized_new(32);
+	const gchar *c;
+
+	for (c = uuid; *c; c++)
+		if (*c != '-')
+			g_string_append_c(hex, g_ascii_tolower(*c));
+	g_free(uuid);
+	return g_string_free(hex, FALSE);
+}
+
+gboolean gui_bookmark_id_valid(const gchar *id)
+{
+	const gchar *c;
+
+	if (!id || !*id || strlen(id) > 64)
+		return FALSE;
+	for (c = id; *c; c++)
+		if (!g_ascii_isalnum(*c) && !strchr("_.{}-", *c))
+			return FALSE;
+	return TRUE;
+}
+
+/* ids handed out to rows of the current model; a bookmark added with an
+ * id that is already taken (e.g. an exported file imported again) is a
+ * copy and gets an id of its own */
+static GHashTable *bookmark_ids = NULL;
+
+/******************************************************************************
+ * Name
+ *  gui_add_item_to_tree
+ *
+ * Synopsis
+ *   #include "gui/bookmarks_treeview.h"
+ *
+ *   void gui_add_item_to_tree(GtkTreeIter *iter, GtkTreeIter *parent,
+ *			       BOOKMARK_DATA *data)
+ *
+ * Description
+ *    append a folder or bookmark to the tree.  A bookmark without a
+ *    valid id, or with one already in use, gets a new one.
+ *
+ * Return value
+ *   void
  */
 
 void gui_add_item_to_tree(GtkTreeIter *iter, GtkTreeIter *parent,
 			  BOOKMARK_DATA *data)
 {
+	if (data->is_leaf) {
+		if (!bookmark_ids)
+			bookmark_ids = g_hash_table_new_full(g_str_hash,
+							     g_str_equal,
+							     g_free, NULL);
+		if (!gui_bookmark_id_valid(data->id) ||
+		    g_hash_table_contains(bookmark_ids, data->id)) {
+			g_free(data->id);
+			data->id = gui_bookmark_new_id();
+			/* make sure the new id reaches the file */
+			bookmarks_changed = TRUE;
+		}
+		g_hash_table_add(bookmark_ids, g_strdup(data->id));
+	}
+
 	gtk_tree_store_append(GTK_TREE_STORE(model), iter, parent);
 
 	gtk_tree_store_set(GTK_TREE_STORE(model), iter,
@@ -357,6 +415,7 @@ void gui_add_item_to_tree(GtkTreeIter *iter, GtkTreeIter *parent,
 			   COL_MODULE_DESC, data->module_desc,
 			   COL_DESCRIPTION, data->description,
 			   COL_COLOR, data->color,
+			   COL_ID, data->is_leaf ? data->id : NULL,
 			   -1);
 }
 
@@ -391,7 +450,7 @@ static void add_node(xmlNodePtr cur, GtkTreeIter *parent)
 			else
 				g_free(p);
 		} else if (!xmlStrcmp(work->name, (const xmlChar *)"Folder")) {
-			p = g_new(BOOKMARK_DATA, 1);
+			p = g_new0(BOOKMARK_DATA, 1);
 			get_xml_folder_data(work, p);
 			gui_add_item_to_tree(&iter, parent, p);
 			add_node(work, &iter);
@@ -433,7 +492,7 @@ void gui_parse_bookmarks(GtkTreeView *tree, const xmlChar *file,
 			else
 				g_free(p);
 		} else {
-			p = g_new(BOOKMARK_DATA, 1);
+			p = g_new0(BOOKMARK_DATA, 1);
 			get_xml_folder_data(cur, p);
 			if (p->caption) {
 				gui_add_item_to_tree(&iter, parent, p);
@@ -795,7 +854,10 @@ static GtkTreeModel *create_model(void)
 				   G_TYPE_STRING,    /* COL_MODULE       */
 				   G_TYPE_STRING,    /* COL_MODULE_DESC  */
 				   G_TYPE_STRING,    /* COL_DESCRIPTION  */
-				   G_TYPE_STRING);   /* COL_COLOR        */
+				   G_TYPE_STRING,    /* COL_COLOR        */
+				   G_TYPE_STRING);   /* COL_ID           */
+	if (bookmark_ids)
+		g_hash_table_remove_all(bookmark_ids);
 	return GTK_TREE_MODEL(model);
 }
 
@@ -1227,4 +1289,398 @@ GtkWidget *gui_create_bookmark_tree(void)
 			 G_CALLBACK(row_deleted), NULL);
 
 	return tree;
+}
+
+/*
+ * Access for the Phos-Nextcloud sync: the tree as a flat list of
+ * bookmarks (by id) with their folder path ("A/B" below the root,
+ * NULL at its top level), and edits by id.
+ */
+
+void gui_bookmark_item_free(GuiBookmarkItem *it)
+{
+	if (!it)
+		return;
+	g_free(it->id);
+	g_free(it->folder);
+	g_free(it->module);
+	g_free(it->key);
+	g_free(it->description);
+	g_free(it);
+}
+
+void gui_bookmark_folder_free(GuiBookmarkFolder *f)
+{
+	if (!f)
+		return;
+	g_free(f->path);
+	g_free(f->color);
+	g_free(f);
+}
+
+static gchar *join_path(const gchar *parent, const gchar *name)
+{
+	return parent ? g_strconcat(parent, "/", name, NULL) : g_strdup(name);
+}
+
+static void collect(GtkTreeIter *parent, const gchar *path, GList **items,
+		    GList **folders)
+{
+	GtkTreeIter it;
+	GtkTreeModel *m = GTK_TREE_MODEL(model);
+
+	if (!gtk_tree_model_iter_children(m, &it, parent))
+		return;
+	do {
+		gchar *caption = NULL, *key = NULL, *module = NULL, *desc = NULL,
+		      *color = NULL, *id = NULL;
+
+		gtk_tree_model_get(m, &it, COL_CAPTION, &caption, COL_KEY, &key,
+				   COL_MODULE, &module, COL_DESCRIPTION, &desc,
+				   COL_COLOR, &color, COL_ID, &id, -1);
+		if (gtk_tree_model_iter_has_child(m, &it)) {
+			gchar *sub = join_path(path, caption ? caption : "");
+
+			if (folders) {
+				GuiBookmarkFolder *f =
+				    g_new0(GuiBookmarkFolder, 1);
+
+				f->path = g_strdup(sub);
+				f->color = (color && *color) ? g_strdup(color)
+							     : NULL;
+				*folders = g_list_prepend(*folders, f);
+			}
+			collect(&it, sub, items, folders);
+			g_free(sub);
+		} else if (items && key && *key && id) {
+			GuiBookmarkItem *b = g_new0(GuiBookmarkItem, 1);
+
+			b->id = g_strdup(id);
+			b->folder = g_strdup(path);
+			b->module = g_strdup(module);
+			b->key = g_strdup(key);
+			b->description = (desc && *desc) ? g_strdup(desc)
+							 : NULL;
+			*items = g_list_prepend(*items, b);
+		}
+		g_free(caption);
+		g_free(key);
+		g_free(module);
+		g_free(desc);
+		g_free(color);
+		g_free(id);
+	} while (gtk_tree_model_iter_next(m, &it));
+}
+
+static gboolean get_root(GtkTreeIter *root)
+{
+	return model &&
+	       gtk_tree_model_get_iter_first(GTK_TREE_MODEL(model), root);
+}
+
+GList *gui_bookmarks_list(void)
+{
+	GtkTreeIter root;
+	GList *items = NULL;
+
+	if (get_root(&root))
+		collect(&root, NULL, &items, NULL);
+	return g_list_reverse(items);
+}
+
+GList *gui_bookmark_folders_list(void)
+{
+	GtkTreeIter root;
+	GList *folders = NULL;
+
+	if (get_root(&root))
+		collect(&root, NULL, NULL, &folders);
+	return g_list_reverse(folders);
+}
+
+static gboolean find_id(GtkTreeIter *parent, const gchar *id,
+			GtkTreeIter *found)
+{
+	GtkTreeIter it;
+	GtkTreeModel *m = GTK_TREE_MODEL(model);
+
+	if (!gtk_tree_model_iter_children(m, &it, parent))
+		return FALSE;
+	do {
+		if (gtk_tree_model_iter_has_child(m, &it)) {
+			if (find_id(&it, id, found))
+				return TRUE;
+		} else {
+			gchar *rid = NULL;
+			gboolean hit;
+
+			gtk_tree_model_get(m, &it, COL_ID, &rid, -1);
+			hit = rid && g_str_equal(rid, id);
+			g_free(rid);
+			if (hit) {
+				*found = it;
+				return TRUE;
+			}
+		}
+	} while (gtk_tree_model_iter_next(m, &it));
+	return FALSE;
+}
+
+/* the folder row at path; with create, missing folders are added */
+static gboolean find_folder(const gchar *path, gboolean create,
+			    GtkTreeIter *out)
+{
+	GtkTreeModel *m = GTK_TREE_MODEL(model);
+	GtkTreeIter cur, it;
+	gchar **parts;
+	gint i;
+	gboolean ok = TRUE;
+
+	if (!get_root(&cur))
+		return FALSE;
+	if (!path || !*path) {
+		*out = cur;
+		return TRUE;
+	}
+	parts = g_strsplit(path, "/", -1);
+	for (i = 0; parts[i] && ok; i++) {
+		gboolean hit = FALSE;
+
+		if (gtk_tree_model_iter_children(m, &it, &cur))
+			do {
+				gchar *caption = NULL, *key = NULL;
+
+				gtk_tree_model_get(m, &it, COL_CAPTION, &caption,
+						   COL_KEY, &key, -1);
+				hit = (!key || !*key) && caption &&
+				      g_str_equal(caption, parts[i]);
+				g_free(caption);
+				g_free(key);
+			} while (!hit && gtk_tree_model_iter_next(m, &it));
+		if (hit)
+			cur = it;
+		else if (create) {
+			BOOKMARK_DATA data = {0};
+
+			data.caption = parts[i];
+			data.is_leaf = FALSE;
+			data.opened = bm_pixbufs->pixbuf_opened;
+			data.closed = bm_pixbufs->pixbuf_closed;
+			gui_add_item_to_tree(&it, &cur, &data);
+			cur = it;
+		} else
+			ok = FALSE;
+	}
+	g_strfreev(parts);
+	if (ok)
+		*out = cur;
+	return ok;
+}
+
+static gchar *folder_of(GtkTreeIter *iter)
+{
+	GtkTreeModel *m = GTK_TREE_MODEL(model);
+	GtkTreeIter child = *iter, parent, grand;
+	GSList *names = NULL, *l;
+	GString *path;
+
+	/* up to (not including) the root row */
+	while (gtk_tree_model_iter_parent(m, &parent, &child) &&
+	       gtk_tree_model_iter_parent(m, &grand, &parent)) {
+		gchar *caption = NULL;
+
+		gtk_tree_model_get(m, &parent, COL_CAPTION, &caption, -1);
+		names = g_slist_prepend(names, caption);
+		child = parent;
+	}
+	if (!names)
+		return NULL;
+	path = g_string_new(NULL);
+	for (l = names; l; l = l->next) {
+		if (path->len)
+			g_string_append_c(path, '/');
+		g_string_append(path, l->data ? l->data : "");
+	}
+	g_slist_free_full(names, g_free);
+	return g_string_free(path, FALSE);
+}
+
+gboolean gui_bookmark_get(const gchar *id, GuiBookmarkItem *out)
+{
+	GtkTreeIter root, it;
+
+	memset(out, 0, sizeof *out);
+	if (!get_root(&root) || !find_id(&root, id, &it))
+		return FALSE;
+	gtk_tree_model_get(GTK_TREE_MODEL(model), &it, COL_KEY, &out->key,
+			   COL_MODULE, &out->module, COL_DESCRIPTION,
+			   &out->description, -1);
+	out->id = g_strdup(id);
+	out->folder = folder_of(&it);
+	return TRUE;
+}
+
+static gboolean same(const gchar *a, const gchar *b)
+{
+	return g_strcmp0((a && *a) ? a : NULL, (b && *b) ? b : NULL) == 0;
+}
+
+/* the label a bookmark shows: its title, else "key, module" (as when
+ * bookmarks.xml is read) */
+static gchar *caption_of(const GuiBookmarkItem *b)
+{
+	if (b->description && *b->description)
+		return g_strdup(b->description);
+	return g_strdup_printf("%s, %s", b->key, b->module ? b->module : "");
+}
+
+void gui_bookmark_put(const GuiBookmarkItem *b, const gchar *folder_color)
+{
+	GtkTreeIter root, it, folder;
+	gchar *cur_folder = NULL, *caption;
+	gboolean exists;
+	BOOKMARK_DATA data = {0};
+
+	if (!get_root(&root))
+		return;
+	exists = find_id(&root, b->id, &it);
+	if (exists) {
+		cur_folder = folder_of(&it);
+		if (same(cur_folder, b->folder)) {
+			caption = caption_of(b);
+			gtk_tree_store_set(model, &it,
+					   COL_CAPTION, caption,
+					   COL_KEY, b->key, COL_MODULE,
+					   b->module, COL_MODULE_DESC,
+					   main_get_module_description(b->module),
+					   COL_DESCRIPTION, b->description, -1);
+			g_free(caption);
+			g_free(cur_folder);
+			bookmarks_changed = TRUE;
+			return;
+		}
+		/* moved to another folder: a fresh row with the same id */
+		gtk_tree_store_remove(model, &it);
+		if (bookmark_ids)
+			g_hash_table_remove(bookmark_ids, b->id);
+		g_free(cur_folder);
+	}
+	if (!find_folder(b->folder, TRUE, &folder))
+		return;
+	if (folder_color && *folder_color && b->folder)
+		gtk_tree_store_set(model, &folder, COL_COLOR, folder_color, -1);
+
+	data.id = g_strdup(b->id);
+	data.key = b->key;
+	data.module = b->module;
+	data.module_desc = (gchar *)main_get_module_description(b->module);
+	data.description = b->description;
+	data.caption = caption_of(b);
+	data.is_leaf = TRUE;
+	data.opened = bm_pixbufs->pixbuf_helpdoc;
+	gui_add_item_to_tree(&it, &folder, &data);
+	g_free(data.caption);
+	g_free(data.id);
+	bookmarks_changed = TRUE;
+}
+
+gboolean gui_bookmark_remove(const gchar *id)
+{
+	GtkTreeIter root, it;
+
+	if (!get_root(&root) || !find_id(&root, id, &it))
+		return FALSE;
+	gtk_tree_store_remove(model, &it);
+	if (bookmark_ids)
+		g_hash_table_remove(bookmark_ids, id);
+	bookmarks_changed = TRUE;
+	return TRUE;
+}
+
+gboolean gui_bookmark_set_id(const gchar *id, const gchar *new_id)
+{
+	GtkTreeIter root, it;
+
+	if (!gui_bookmark_id_valid(new_id) ||
+	    (bookmark_ids && g_hash_table_contains(bookmark_ids, new_id)) ||
+	    !get_root(&root) || !find_id(&root, id, &it))
+		return FALSE;
+	gtk_tree_store_set(model, &it, COL_ID, new_id, -1);
+	if (bookmark_ids) {
+		g_hash_table_remove(bookmark_ids, id);
+		g_hash_table_add(bookmark_ids, g_strdup(new_id));
+	}
+	bookmarks_changed = TRUE;
+	return TRUE;
+}
+
+gboolean gui_bookmark_folder_set_color(const gchar *path,
+				       const gchar *color)
+{
+	GtkTreeIter folder;
+	gchar *old = NULL;
+
+	if (!path || !find_folder(path, FALSE, &folder))
+		return FALSE;
+	gtk_tree_model_get(GTK_TREE_MODEL(model), &folder, COL_COLOR, &old,
+			   -1);
+	if (!same(old, color)) {
+		gtk_tree_store_set(model, &folder, COL_COLOR,
+				   (color && *color) ? color : NULL, -1);
+		bookmarks_changed = TRUE;
+	}
+	g_free(old);
+	return TRUE;
+}
+
+static gboolean has_bookmarks(GtkTreeIter *parent)
+{
+	GtkTreeModel *m = GTK_TREE_MODEL(model);
+	GtkTreeIter it;
+
+	if (!gtk_tree_model_iter_children(m, &it, parent))
+		return FALSE;
+	do {
+		gchar *key = NULL;
+		gboolean leaf;
+
+		if (gtk_tree_model_iter_has_child(m, &it)) {
+			if (has_bookmarks(&it))
+				return TRUE;
+			continue;
+		}
+		gtk_tree_model_get(m, &it, COL_KEY, &key, -1);
+		leaf = key && *key;
+		g_free(key);
+		if (leaf)
+			return TRUE;
+	} while (gtk_tree_model_iter_next(m, &it));
+	return FALSE;
+}
+
+gboolean gui_bookmark_folder_remove_if_empty(const gchar *path)
+{
+	GtkTreeIter folder;
+
+	if (!path || !*path || !find_folder(path, FALSE, &folder) ||
+	    has_bookmarks(&folder))
+		return FALSE;
+	gtk_tree_store_remove(model, &folder);
+	bookmarks_changed = TRUE;
+	return TRUE;
+}
+
+/* many edits at once: one save at the end instead of one per row */
+void gui_bookmarks_bulk_begin(void)
+{
+	g_signal_handlers_block_by_func(model, row_changed, NULL);
+	g_signal_handlers_block_by_func(model, row_deleted, NULL);
+}
+
+void gui_bookmarks_bulk_end(void)
+{
+	g_signal_handlers_unblock_by_func(model, row_changed, NULL);
+	g_signal_handlers_unblock_by_func(model, row_deleted, NULL);
+	if (bookmarks_changed)
+		gui_save_bookmarks_treeview();
 }

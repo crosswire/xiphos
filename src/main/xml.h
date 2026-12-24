@@ -21,6 +21,7 @@
 #ifndef __XML_H__
 #define __XML_H__
 
+#include <glib.h>
 #include <libxml/parser.h>
 
 #ifdef __cplusplus
@@ -28,6 +29,8 @@ extern "C" {
 #endif
 
 void xml_add_new_section_to_settings_doc(char *section);
+int xml_settings_section_exists(const char *section);
+GList *xml_get_section_list_items(const char *section);
 void xml_new_bookmark_file(void);
 xmlNodePtr xml_add_folder_to_parent(xmlNodePtr parent,
 				    gchar *caption);
@@ -38,6 +41,10 @@ gchar *xml_get_folder_color(xmlNodePtr node);
 void xml_add_bookmark_to_parent(xmlNodePtr parent, gchar *caption,
 				gchar *key, gchar *module,
 				const gchar *mod_desc);
+void xml_add_bookmark_to_parent_with_id(xmlNodePtr parent, gchar *caption,
+					gchar *key, gchar *module,
+					const gchar *mod_desc,
+					const gchar *id);
 void xml_write_bookmark_doc(const xmlChar *xml_filename);
 
 void xml_free_bookmark_doc(void);

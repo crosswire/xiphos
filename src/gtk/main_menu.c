@@ -58,6 +58,10 @@
 
 #include <glib/gstdio.h>
 
+#ifdef HAVE_PHOS_SYNC
+#include "gui/phos_sync_ui.h"
+#endif
+
 #include "gui/debug_glib_null.h"
 
 //global function to handle gtk_uri calls
@@ -607,6 +611,11 @@ on_quit_activate(GtkMenuItem *menuitem, gpointer user_data)
 	/* offer to save all editors remaining open */
 	editor_maybe_save_all();
 
+#ifdef HAVE_PHOS_SYNC
+	/* send what changed to the Nextcloud (bounded wait) */
+	gui_phos_sync_at_exit();
+#endif
+
 	shutdown_frontend();
 	/* shutdown the sword stuff */
 	main_shutdown_backend();
@@ -1008,6 +1017,10 @@ GtkWidget *gui_create_main_menu(void)
 				       settings.versehighlight);
 	gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(widgets.annotate_highlight_item),
 				       settings.annotate_highlight);
+
+#ifdef HAVE_PHOS_SYNC
+	gui_phos_sync_add_menu_items(gxml);
+#endif
 
 /* connect signals and data */
 	gtk_builder_connect_signals(gxml, NULL);

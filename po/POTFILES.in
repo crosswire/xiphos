@@ -51,6 +51,7 @@ src/gtk/navbar_versekey_parallel.c
 src/gtk/parallel_dialog.c
 src/gtk/parallel_tab.c
 src/gtk/parallel_view.c
+src/gtk/phos_sync_ui.c
 src/gtk/preferences_dialog.c
 src/gtk/search_dialog.c
 src/gtk/search_sidebar.c
@@ -77,6 +78,8 @@ src/main/navbar_book.cc
 src/main/navbar_book_dialog.cc
 src/main/navbar_versekey.cc
 src/main/parallel_view.cc
+src/main/phos_http.c
+src/main/phos_sync.c
 src/main/prayerlists.cc
 src/main/previewer.cc
 src/main/search_dialog.cc

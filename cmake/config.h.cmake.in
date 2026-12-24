@@ -51,6 +51,9 @@
 // dBus
 #cmakedefine HAVE_DBUS 1
 
+// Phos-Nextcloud sync
+#cmakedefine HAVE_PHOS_SYNC 1
+
 // Building for Windows©
 #cmakedefine WIN32 1
 
