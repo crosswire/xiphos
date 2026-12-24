@@ -106,6 +106,8 @@ en	English
 en_US	American English
 en-GB	English (UK)
 en-US	English (US)
+# seriously?
+en-Latn	English
 enm	English, Middle (1100-1500)
 eo	Esperanto
 # Spanish
@@ -330,6 +332,7 @@ rn	Kirundi
 ro	Română
 # Russian
 ru	Русский
+ru-Cyrl	Русский
 rw	Kinyarwanda
 # Sanskrit
 sa	संस्कृतम्
@@ -2830,6 +2833,7 @@ gyn	Guyanese Creole English
 gyr	Guarayu
 gyy	Gunya
 gyz	Geji
+gyz-Latn-NG	Geji
 gza	Ganza
 gzi	Gazi
 gzn	Gane
@@ -3129,6 +3133,7 @@ ind	Indonesian
 ing	Degexit'an
 ing-Cyrl	Degexit'an
 inh	Ingush
+inh-Cyrl	Ingush
 inj	Jungle Inga
 inl	Indonesian Sign Language
 inm	Minaean
@@ -4602,6 +4607,7 @@ mkc	Siliput
 mkd	Macedonian
 mke	Mawchi
 mkf	Miya
+mkf-Latn-NG	Miya
 mkg	Mak (China)
 mki	Dhatki
 mkj	Mokilese
@@ -5812,6 +5818,7 @@ plg	Pilagá
 plh	Paulohi
 pli	Pali
 plj	Polci
+plj-Latn-NG	Polci
 plk	Kohistani Shina
 pll	Shwe Palaung
 pln	Palenquero
@@ -6645,6 +6652,7 @@ stu	Samtao
 stv	Silt'e
 stw	Satawalese
 sty	Siberian Tatar
+sty-Cyrl	Siberian Tatar
 sua	Sulka
 sub	Suku
 suc	Western Subanon
