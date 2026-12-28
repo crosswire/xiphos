@@ -584,6 +584,15 @@
               </object>
             </child>
             <child>
+              <object class="GtkCheckMenuItem" id="strongs_underline">
+                <property name="use_action_appearance">False</property>
+                <property name="can_focus">False</property>
+                <property name="label" translatable="yes">Strong's as Underlines</property>
+                <property name="use_underline">True</property>
+                <signal name="activate" handler="on_strongs_underline_activate" swapped="no"/>
+              </object>
+            </child>
+            <child>
               <object class="GtkCheckMenuItem" id="lemmas">
                 <property name="use_action_appearance">False</property>
                 <property name="can_focus">False</property>

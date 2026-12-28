@@ -51,6 +51,7 @@ struct _global_ops
 
 	gboolean commentary_by_chapter;
 	gboolean doublespace;
+	gboolean strongs_underline;
 	gboolean verse_per_line;
 	gboolean xrefnotenumbers;
 

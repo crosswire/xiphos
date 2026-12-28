@@ -97,6 +97,7 @@ td { %s } \
 .introMaterial { font-style: italic; } \
 a:link{ color:%s } %s %s \
 .tagcolor a:link{ color:inherit !important } \
+a.strongsword:link { color:inherit; text-decoration:underline dotted color-mix(in srgb, currentColor 60%%, transparent); text-underline-offset:0.2em; -webkit-user-drag:none } \
 h3 { font-style: %s } --> \
 %s</style> %s </head><body>"
 // 11 interpolable values: bg/txt/link colors, columns, justify (2x, body+td),
@@ -706,6 +707,93 @@ block_render(const char *text)
 }
 
 //
+// Strong's shown as underlined words, rather than numbers in blocks.
+//
+static void
+underline_word(std::string &out,
+	       size_t &start,
+	       size_t end,
+	       const std::string &href)
+{
+	if (start == std::string::npos) {
+		// A reference having no word of its own gets a small marker instead.
+		out += "<span class=\"strongs\"><sup><a " + href + ">+</a></sup></span>";
+		return;
+	}
+	out.insert(end, "</a>");
+	out.insert(start, "<a class=\"strongsword\" " + href + ">");
+	start = std::string::npos;
+}
+
+static const char *
+underline_render(const char *text)
+{
+	static std::string out;
+	// word's extent in out
+	size_t start = std::string::npos;
+	size_t end = 0;
+
+	bool open = false; // can the word still grow?
+	int depth = 0;	   // markup within the word
+	const char *s, *t;
+
+	out = "";
+	for (s = text; *s; s = t) {
+		if (!strncasecmp(s, "<small>", 7) && (t = strcasestr(s, "</small>"))) {
+			std::string ref(s, t - s);
+			size_t href = ref.find("href=\"");
+			size_t quote = (href == std::string::npos)
+					   ? href
+					   : ref.find('"', href + 6);
+
+			t += 8;
+			if ((quote != std::string::npos) &&
+			    (ref.find("action=showStrongs") != std::string::npos))
+				underline_word(out, start, end,
+					       ref.substr(href, quote + 1 - href));
+			else
+				out.append(s, t - s);
+			open = false;
+		} else if (!strncasecmp(s, "<a ", 3) &&
+			   (t = strcasestr(s, "</a>"))) {
+			// anchors can't nest, so a word can't extend past one.
+			t += 4;
+			out.append(s, t - s);
+			open = false;
+		} else if ((*s == '<') && (t = strchr(s, '>'))) {
+			++t;
+			out.append(s, t - s);
+			if ((s[1] == '!') || !strncasecmp(s, "<br", 3) ||
+			    ((s[1] == '/') && (--depth < 0)))
+				open = false;
+			else if ((s[1] != '/') && (t[-2] != '/'))
+				++depth;
+			if (open && (depth == 0))
+				end = out.length();
+		} else {
+			gunichar c = g_utf8_get_char_validated(s, -1);
+			bool valid = g_unichar_validate(c);
+
+			t = valid ? g_utf8_next_char(s) : s + 1;
+			if ((*s == '&') && (s[strcspn(s, "; <")] == ';')) {
+				t = strchr(s, ';') + 1;
+				open = false;
+			} else if (valid && (g_unichar_isspace(c) || (c == 0x2014)))
+				open = false; // U+2014: em dash joins 2 words
+			else if (!open && !(valid && g_unichar_ispunct(c))) {
+				open = true;
+				depth = 0;
+				start = out.length();
+			}
+			out.append(s, t - s);
+			if (open && (depth == 0) && !(valid && g_unichar_ispunct(c)))
+				end = out.length();
+		}
+	}
+	return out.c_str();
+}
+
+//
 // in-place removal of inconvenient-to-the-user content, and note/xref marking.
 //
 GString *
@@ -714,6 +802,9 @@ CleanupContent(GString *text,
 	       const char *name,
 	       bool reset = true)
 {
+	if (ops->strongs_underline)
+		g_string_assign(text, underline_render(text->str));
+
 	if (ops->image_content == 0)
 		ClearImages((gchar *)text->str);
 	else if ((ops->image_content == -1) && // "unknown"
@@ -779,8 +870,9 @@ CacheHeader(ModuleCache::CacheVerse &cVerse,
 		preverse2 = mod.renderText(preverse);
 		g_string_printf(text,
 				"%s",
-				(((ops->strongs || ops->lemmas) ||
-				  ops->morphs)
+				((((ops->strongs || ops->lemmas) ||
+				   ops->morphs) &&
+				  !ops->strongs_underline)
 				     ? block_render(preverse2.c_str())
 				     : preverse2.c_str()));
 		text = CleanupContent(text, ops, mod.getName(), false);
@@ -859,8 +951,9 @@ GTKEntryDisp::displayByChapter(SWModule &imodule, int columns)
 
 	strongs_and_morph = ((ops->strongs || ops->lemmas) &&
 			     ops->morphs);
-	strongs_or_morph  = ((ops->strongs || ops->lemmas) ||
-			     ops->morphs);
+	strongs_or_morph = ((ops->strongs || ops->lemmas) ||
+			    ops->morphs) &&
+			   !ops->strongs_underline;
 	if (strongs_and_morph)
 		set_morph_order(imodule);
 	set_render_numbers(imodule, ops);
@@ -1038,8 +1131,9 @@ GTKEntryDisp::display(SWModule &imodule)
 
 	strongs_and_morph = ((ops->strongs || ops->lemmas) &&
 			     ops->morphs);
-	strongs_or_morph  = ((ops->strongs || ops->lemmas) ||
-			     ops->morphs);
+	strongs_or_morph = ((ops->strongs || ops->lemmas) ||
+			    ops->morphs) &&
+			   !ops->strongs_underline;
 	if (strongs_and_morph)
 		set_morph_order(imodule);
 	set_render_numbers(imodule, ops);
@@ -1208,8 +1302,10 @@ GTKChapDisp::introMaterial(SWModule &imodule, int thisChapter)
 		key->setVerse(0);
 
 		buf = g_strdup_printf("%s", strongs_or_morph
-				      ? block_render(imodule.renderText().c_str())
-				      : imodule.renderText().c_str());
+						? block_render(imodule.renderText().c_str())
+						: (ops->strongs_underline
+						       ? underline_render(imodule.renderText().c_str())
+						       : imodule.renderText().c_str()));
 
 		if ((buf != NULL) && (strlen(buf) > 0))
 		{
@@ -1279,8 +1375,10 @@ GTKChapDisp::getVerseBefore(SWModule &imodule)
 		swbuf.appendFormatted("<font color=\"%s\">%s</font>%s%s<br/><a name=\"TOP\"></a>%s",
 				      settings.bible_text_color,
 				      (strongs_or_morph
-				       ? block_render(imodule.renderText().c_str())
-				       : imodule.renderText().c_str()),
+					   ? block_render(imodule.renderText().c_str())
+					   : (ops->strongs_underline
+						  ? underline_render(imodule.renderText().c_str())
+						  : imodule.renderText().c_str())),
 				      (settings.showversenum ? "</a>" : ""),
 				      // extra break when excess strongs/morph space.
 				      (strongs_or_morph ? "<br/>" : ""),
@@ -1332,8 +1430,10 @@ GTKChapDisp::getVerseAfter(SWModule &imodule)
 		swbuf.appendFormatted("<font color=\"%s\">%s</font>%s",
 				      settings.bible_text_color,
 				      (strongs_or_morph
-				       ? block_render(imodule.renderText().c_str())
-				       : imodule.renderText().c_str()),
+					   ? block_render(imodule.renderText().c_str())
+					   : (ops->strongs_underline
+						  ? underline_render(imodule.renderText().c_str())
+						  : imodule.renderText().c_str())),
 				      (settings.showversenum ? "</a>" : ""));
 
 		imodule--;
@@ -1815,8 +1915,9 @@ GTKChapDisp::display(SWModule &imodule)
 
 	strongs_and_morph = ((ops->strongs || ops->lemmas) &&
 			     ops->morphs);
-	strongs_or_morph  = ((ops->strongs || ops->lemmas) ||
-			     ops->morphs);
+	strongs_or_morph = ((ops->strongs || ops->lemmas) ||
+			    ops->morphs) &&
+			   !ops->strongs_underline;
 	if (strongs_and_morph)
 		set_morph_order(imodule);
 	set_render_numbers(imodule, ops);
@@ -1894,7 +1995,7 @@ GTKChapDisp::display(SWModule &imodule)
 	 * this must not be done per-verse inside the render loop. */
 	build_tag_color_map(key);
 
-	if (settings.render_whole_books && !strongs_or_morph) {
+	if (settings.render_whole_books && !strongs_or_morph && !ops->strongs) {
 #ifdef CHATTY
 		GTimer *t;
 		double d;
@@ -1907,9 +2008,7 @@ GTKChapDisp::display(SWModule &imodule)
 		g_timer_destroy(t);
 		XI_message(("main render time = %f", d));
 #endif
-	}
-	else
-	{
+	} else {
 		getVerseBefore(imodule);
 		RenderOneChapter(imodule, curChapter);
 		getVerseAfter(imodule);
@@ -1925,7 +2024,7 @@ GTKChapDisp::display(SWModule &imodule)
 	swbuf.append("</div></font></body></html>");
 
 	buf = NULL;
-	if (settings.render_whole_books && !strongs_or_morph) {
+	if (settings.render_whole_books && !strongs_or_morph && !ops->strongs) {
 		if ((curVerse != 1) || (curChapter != 1))
 			buf = g_strdup_printf("%d",
 					      (curChapter * 1000) + 
@@ -1977,8 +2076,9 @@ DialogEntryDisp::displayByChapter(SWModule &imodule, int columns)
 
 	strongs_and_morph = ((ops->strongs || ops->lemmas) &&
 			     ops->morphs);
-	strongs_or_morph  = ((ops->strongs || ops->lemmas) ||
-			     ops->morphs);
+	strongs_or_morph = ((ops->strongs || ops->lemmas) ||
+			    ops->morphs) &&
+			   !ops->strongs_underline;
 	if (strongs_and_morph)
 		set_morph_order(imodule);
 	set_render_numbers(imodule, ops);
@@ -2152,8 +2252,9 @@ DialogChapDisp::display(SWModule &imodule)
 
 	strongs_and_morph = ((ops->strongs || ops->lemmas) &&
 			     ops->morphs);
-	strongs_or_morph  = ((ops->strongs || ops->lemmas) ||
-			     ops->morphs);
+	strongs_or_morph = ((ops->strongs || ops->lemmas) ||
+			    ops->morphs) &&
+			   !ops->strongs_underline;
 	if (strongs_and_morph)
 		set_morph_order(imodule);
 	set_render_numbers(imodule, ops);

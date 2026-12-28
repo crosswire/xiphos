@@ -618,6 +618,28 @@ G_MODULE_EXPORT void on_strong_s_numbers_activate(GtkCheckMenuItem *
  *
  */
 
+G_MODULE_EXPORT void on_strongs_underline_activate(GtkCheckMenuItem *menuitem,
+						   gpointer user_data)
+{
+	_global_option_main_pane((GtkMenuItem *)menuitem, "Strong's Underline"); /* string not seen by user */
+}
+
+/******************************************************************************
+ * Name
+ *
+ *
+ * Synopsis
+ *   #include "gui/menu_popup.h"
+ *
+ *
+ *
+ * Description
+ *
+ *
+ * Return value
+ *
+ */
+
 G_MODULE_EXPORT void on_morphological_tags_activate(GtkCheckMenuItem *
 							menuitem,
 						    gpointer user_data)
@@ -1684,6 +1706,11 @@ G_MODULE_EXPORT void _add_and_check_global_opts(GtkBuilder *gxml,
 		gtk_widget_show(item);
 		gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(item),
 					       ops->strongs);
+
+		item = UI_GET_ITEM(gxml, "strongs_underline");
+		gtk_widget_show(item);
+		gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(item),
+					       main_get_one_option(mod_name, "Strong's Underline"));
 	}
 
 	item = UI_GET_ITEM(gxml, "morphological_tags");
