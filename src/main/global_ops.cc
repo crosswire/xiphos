@@ -283,5 +283,10 @@ GLOBAL_OPS *main_new_globals(const gchar *mod_name)
 	ops->doublespace =
 	    gui_of2tf(module_options[mod_name]["Doublespace"].c_str());
 
+	// Lemmas and morph override this.
+	ops->strongs_underline =
+	    (gui_of2tf(module_options[mod_name]["Strong's Underline"].c_str()) &&
+	     ops->strongs && !ops->lemmas && !ops->morphs);
+
 	return ops;
 }

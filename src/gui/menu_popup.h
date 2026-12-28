@@ -56,6 +56,8 @@ void on_words_of_christ_in_red_activate(GtkCheckMenuItem *
 					gpointer user_data);
 void on_strong_s_numbers_activate(GtkCheckMenuItem *menuitem,
 				  gpointer user_data);
+void on_strongs_underline_activate(GtkCheckMenuItem *menuitem,
+				   gpointer user_data);
 void on_morphological_tags_activate(GtkCheckMenuItem *menuitem,
 				    gpointer user_data);
 void on_footnotes_activate(GtkCheckMenuItem *menuitem,
